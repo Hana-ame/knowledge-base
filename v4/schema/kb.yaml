@@ -1,0 +1,67 @@
+# KB v4 schema（机器可读的字段定义 + 人类可读的一页说明）
+# 只允许 4 个知识桶 + journal + tools + corpora
+version: 4
+
+layout:
+  kb/facts: 稳定事实、名词、项目现状
+  kb/runbooks: 可执行步骤、路径、命令
+  kb/pitfalls: 坑、失败教训、回归风险
+  kb/decisions: 决定、取舍、约束及其理由
+  journal/YYYY/MM: 只追加的探索、咨询、变更、复盘日志
+  tools: 可执行脚本（顶部 @kb 契约头）
+  corpora: 只读单文件语料包（bili.sqlite / legacy-v1.sqlite）
+
+node:
+  filename: "<id>-<slug>.md"
+  required:
+    title: {type: string, note: 人类一句话能懂}
+    evidence: {type: enum, values: [E0, E1, E2, E3], note: "E0=agent未验证草稿; E1=单次观察/可复述; E2=已实测或复核; E3=LLM+人类确认或多次独立验证"}
+  auto:
+    id: {type: string, pattern: "^k_[a-z0-9]{10}$", note: 由 kb put 生成；位置无关引用用 [[id]]}
+    updated: {type: date, note: ISO date, 自动维护}
+    state: {type: enum, values: [draft, active, archived], note: 新建默认 draft；人工 review 后 active；过期/废弃 archived}
+  optional:
+    scope: {type: string, note: 如 proj:xx / host:xx / repo:xx，可空}
+    tags: {type: list, max_items: 3, note: 自由词，不要建受控标签表}
+    supersedes: {type: string, note: 该节点取代的旧 id}
+    superseded_by: {type: string, note: 取代该节点的旧节点 id}
+    reviewed_by: {type: string, note: "当前阶段批准时必须同时包含 human 与 gemini，如 human+gemini"}
+    reviewed_at: {type: date, note: 批准审阅日期}
+    ttl_days: {type: int, note: 到期只提示，不自动删除 active}
+    source: {type: string}
+    author: {type: enum, values: [human, agent, import]}
+
+references:
+  style: "[[k_xxxxxxxxxx]] 或 [[k_xxxxxxxxxx|显示名]]"
+  rules:
+    - 位置无关：节点在 kb/ 里怎么移动/分桶都不影响引用
+    - 禁止相对 .md 路径与 ../ 链接
+    - 外部语料用 corpus://bili/<BV> 或 legacy://<old-id>（不进入 [[ ]] 解析）
+  derived:
+    - .cache/views/dashboard.md 自动生成，禁止手改
+    - .cache/index.sqlite 可随时删除重建（kb build --force）
+
+write_protocol:
+  create: "python tools/kb.py put --bucket facts|runbooks|pitfalls|decisions|journal --title ... --body ... (--evidence E0 --state draft)"
+  update: "python tools/kb.py put --id k_xxx --base-rev <sha8> --title ... --body ..."
+  review: "python tools/kb.py review [--approve k_xxx --evidence E1|E2|E3 --reviewed-by \"human+gemini\" [--ttl-days N] [--supersedes old_id] | --archive k_xxx]"
+  check: "python tools/kb.py check"
+
+query_budget:
+  default_top: 5
+  max_output_chars: 4000
+  layers: core(active) -> tools -> journal -> corpora(外部/冻结旧库)
+
+gates:
+  hard:
+    - frontmatter 必填 title/evidence/state/id 合法、id 唯一、文件名以 id- 开头
+    - active 节点禁止 evidence=E0
+    - tags 不得超过 3 个
+    - supersedes / superseded_by 不得自指且指向的节点必须存在（legacy: 前缀除外）
+    - 由 agent 写入且 updated >= 2026-12-25 的 active 节点必须带 reviewed_by 且包含 gemini（当前阶段 REQUIRE_GEMINI_REVIEW=True；仅 LEGACY_AGENT_ACTIVE 白名单 4 条历史节点豁免）
+    - 正文 [[id]] 全部可解析、无相对 .md/../ 链接
+    - tools/ 每个脚本有完整 @kb 契约头（cmd/purpose/inputs/side_effects）
+  soft:
+    - corpora 两个 sqlite 存在
+    - TTL 过期 / draft 积压（>14 天）/ host 或新事实含 IP 或端口却无 ttl_days / unresolved 列表由 kb review 暴露
+    - supersedes 指向的旧节点应为 archived，且其 superseded_by 应指向新节点

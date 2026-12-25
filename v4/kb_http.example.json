@@ -1,0 +1,74 @@
+{
+  "sites": {
+    "local": {
+      "hosts": ["127.0.0.1:8765", "localhost:8765", "127.0.0.1", "localhost", "*"],
+      "allow_remote": false,
+      "paths": {
+        "/": {
+          "scopes": ["kb", "all", "tools", "bili", "legacy"],
+          "states": ["active"],
+          "exclude_tags": ["access-range"]
+        },
+        "/core": {
+          "scopes": ["kb"],
+          "states": ["active"],
+          "buckets": ["facts", "runbooks", "pitfalls", "decisions"],
+          "exclude_tags": ["access-range"]
+        },
+        "/journal": {
+          "scopes": ["kb"],
+          "states": ["active"],
+          "buckets": ["journal"],
+          "include_journal": true,
+          "exclude_tags": ["access-range"]
+        },
+        "/cdp": {
+          "scopes": ["kb"],
+          "states": ["active"],
+          "tags": ["cdp"],
+          "exclude_tags": ["access-range"]
+        },
+        "/all": {
+          "scopes": ["all"],
+          "states": ["active"],
+          "include_journal": true,
+          "exclude_tags": ["access-range"]
+        },
+        "/scope": {
+          "scopes": ["kb"],
+          "states": ["active"],
+          "buckets": ["facts"],
+          "tags": ["access-range"],
+          "require_token": true,
+          "token_env": "KB_HTTP_TOKEN",
+          "token_file": "config/kb_http_token"
+        }
+      }
+    },
+    "strict": {
+      "hosts": ["kb.local"],
+      "allow_remote": true,
+      "require_token": true,
+      "token_env": "KB_HTTP_TOKEN",
+      "token_file": "config/kb_http_token",
+      "paths": {
+        "/": {
+          "scopes": ["kb"],
+          "states": ["active"],
+          "buckets": ["facts", "runbooks", "pitfalls", "decisions", "journal"],
+          "include_journal": true,
+          "exclude_tags": ["access-range"]
+        },
+        "/scope": {
+          "scopes": ["kb"],
+          "states": ["active"],
+          "buckets": ["facts"],
+          "tags": ["access-range"],
+          "require_token": true,
+          "token_env": "KB_HTTP_TOKEN",
+          "token_file": "config/kb_http_token"
+        }
+      }
+    }
+  }
+}

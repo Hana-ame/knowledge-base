@@ -21,3 +21,8 @@ server/kb-server
 .DS_Store
 .vscode/
 .idea/
+
+# v4 public tools only (no knowledge content)
+!v4/README.md
+!v4/tools/
+!v4/tools/*.py
